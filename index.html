@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pixel Wizard — Sandbox Mágico</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10162b;color:#fff;font-family:'VT323',monospace;image-rendering:pixelated}
+*{box-sizing:border-box;touch-action:none}
+#game{position:relative;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:#10162b}
+canvas{width:100%;height:100%;object-fit:contain;background:#69b2d9}
+#topbar{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;pointer-events:none}
+.brand{font-family:'Press Start 2P';font-size:13px;text-shadow:3px 3px #2a2857;white-space:nowrap}.brand b{color:#ffd65c}
+.stat{height:34px;display:flex;align-items:center;gap:7px;padding:6px 9px;border:3px solid #26264d;background:#16172fcc;box-shadow:4px 4px 0 #0b0d20}
+.stat .heart{color:#ff6a7d;font-size:19px}.stat .mana{color:#64cdf5;font-size:19px}.bar{width:74px;height:9px;background:#3a3558;border:2px solid #17182f}.fill{height:100%;transition:width .2s}.hp{background:#ed6a83}.mp{background:#58c8ec}
+#hotbar{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:7px;padding:7px;background:#17182fd9;border:3px solid #26264d;box-shadow:6px 6px 0 #0b0d20}
+.slot{position:relative;width:58px;height:58px;border:3px solid #56527d;background:#28294c;display:flex;align-items:center;justify-content:center;font-size:27px;cursor:pointer}.slot.active{border-color:#ffe66d;background:#454071;transform:translateY(-5px);box-shadow:0 5px 0 #ffe66d}.slot small{position:absolute;left:4px;top:-2px;font-size:15px;color:#aaaac2}.count{position:absolute;right:4px;bottom:-2px;font-size:16px;text-shadow:2px 2px #111}
+#quests{position:absolute;top:62px;left:14px;width:210px;padding:12px;border:3px solid #26264d;background:#17182fdd;box-shadow:5px 5px 0 #0b0d20;font-size:18px}.questtitle{font-family:'Press Start 2P';font-size:8px;color:#ffe66d;margin-bottom:8px}.quest{display:flex;justify-content:space-between;margin:5px 0;color:#d9d8ed}.done{color:#71d89a!important}
+#hint{position:absolute;bottom:91px;left:50%;transform:translateX(-50%);font-size:17px;color:#fff;text-shadow:2px 2px #30304a;pointer-events:none;opacity:.9}
+#toast{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.8);font-family:'Press Start 2P';font-size:14px;padding:13px 18px;border:3px solid #ffe66d;background:#35305c;color:#ffe66d;box-shadow:6px 6px 0 #17182f;opacity:0;transition:.25s;pointer-events:none}#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#touch{display:none}.mobilebutton{position:absolute;width:54px;height:54px;border-radius:50%;border:3px solid #7774a5;background:#24264ecc;color:white;font-size:24px;display:flex;align-items:center;justify-content:center}
+@media(max-width:700px),(pointer:coarse){#quests{top:54px;width:150px;font-size:15px}.brand{font-size:9px}.stat{height:29px;padding:4px}.bar{width:48px}.slot{width:48px;height:48px}.slot:nth-last-child(-n+2){display:none}#hotbar{bottom:8px}#hint{display:none}#touch{display:block}.dpad{position:absolute;left:15px;bottom:15px;width:150px;height:150px}.dpad .mobilebutton{background:#24264eaa}.dpad .up{left:48px;top:0}.dpad .down{left:48px;bottom:0}.dpad .left{left:0;top:48px}.dpad .right{right:0;top:48px}.actions{position:absolute;right:18px;bottom:20px}.actions .mobilebutton{position:static;width:66px;height:66px;margin:0 0 8px 8px}.actions{display:flex}} 
+@media(max-width:520px){.brand{display:none}#topbar{top:8px}#quests{display:none}.slot{width:44px;height:44px}#hotbar{gap:3px;padding:4px}}
+</style></head>
+<body><div id="game">
+<canvas id="c"></canvas>
+<div id="topbar"><div class="brand"><b>PIXEL</b> WIZARD</div><div class="stat"><span class="heart">♥</span><div class="bar"><div id="hp" class="fill hp" style="width:100%"></div></div></div><div class="stat"><span class="mana">◆</span><div class="bar"><div id="mp" class="fill mp" style="width:100%"></div></div></div></div>
+<div id="quests"><div class="questtitle">MISIÓN ACTIVA</div><div class="quest" id="q1"><span>Recolecta madera</span><span>0/8</span></div><div class="quest" id="q2"><span>Forma 4 piedras</span><span>0/4</span></div><div class="quest" id="q3"><span>Construye un altar</span><span>0/1</span></div></div>
+<div id="hotbar"></div><div id="hint">Mover: WASD · Construir: clic · Q/E: cambiar · Clic derecho: romper · Hechizo: ESPACIO</div><div id="toast"></div>
+<div id="touch"><div class="dpad"><button class="mobilebutton up" data-key="w">▲</button><button class="mobilebutton down" data-key="s">▼</button><button class="mobilebutton left" data-key="a">◀</button><button class="mobilebutton right" data-key="d">▶</button></div><div class="actions"><button class="mobilebutton" id="mine">⛏</button><button class="mobilebutton" id="magic">✦</button></div></div>
+</div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+const W=960,H=540,T=32,COLS=50,ROWS=35;
+let sx=0,sy=0,frame=0,time=0,night=0,last=0,toastTimer;
+const world=Array.from({length:ROWS},()=>Array(COLS).fill(0));
+const B={AIR:0,GRASS:1,DIRT:2,STONE:3,WOOD:4,LEAF:5,CRYSTAL:6,BRICK:7,ALTAR:8,GLASS:9};
+const info=[null,'Pasto','Tierra','Piedra','Madera','Hoja','Cristal','Ladrillo','Altar','Cristal azul'];
+let inventory={1:20,2:20,3:8,4:0,5:0,6:5,7:12,9:5};
+let player={x:800,y:640,vx:0,vy:0,dir:1,hp:100,mp:100,onGround:false};
+let particles=[],floaters=[];
+function seed(){for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){let surface=20+Math.round(Math.sin(x*.25)*2+Math.sin(x*.07)*3);if(y>surface){world[y][x]=(y>surface+4&&Math.random()<.18)?B.STONE: (Math.random()<.72?B.DIRT:B.STONE)} else if(y===surface)world[y][x]=B.GRASS;} }
+seed();
+// trees
+for(let i=0;i<28;i++){let x=8+Math.random()*34|0; let y=21; while(y<ROWS-1&&world[y][x])y++; if(y>0){} let base=y-1;if(base>12){for(let k=0;k<3;k++)world[base-k][x]=B.WOOD;for(let dy=-3;dy<=-1;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy+2)<4&&world[base+dy][x+dx]!==undefined)world[base+dy][x+dx]=B.LEAF;}}
+// clear spawn and add crystals
+for(let y=15;y<25;y++)for(let x=22;x<28;x++)world[y][x]=B.AIR;
+world[20][31]=B.CRYSTAL;world[23][38]=B.CRYSTAL;world[19][10]=B.CRYSTAL;
+const blocks=[B.GRASS,B.DIRT,B.STONE,B.WOOD,B.CRYSTAL,B.BRICK,B.GLASS,B.ALTAR];
+let selected=0,quests={wood:0,stone:0,altar:0},keys={};
+function resize(){canvas.width=W;canvas.height=H}
+resize();
+function updateHotbar(){let h=document.getElementById('hotbar');h.innerHTML='';blocks.forEach((b,i)=>{let s=document.createElement('div');s.className='slot'+(i===selected?' active':'');let icon=['','▧','▪','◆','▥','♣','✦','■','⌂','▣'][b];s.innerHTML=`<small>${i+1}</small><span>${icon}</span><div class="count">${inventory[b]||0}</div>`;s.onclick=()=>{selected=i;updateHotbar()};h.appendChild(s)})}
+updateHotbar();
+function solid(x,y){if(x<0||x>=COLS||y<0||y>=ROWS)return y>=ROWS;let b=world[y][x];return b!==B.AIR&&b!==B.LEAF}
+function update(){frame++;time++;night=(Math.sin(time*.003)+1)*.5;let sp=3.1;if(keys.a||keys.ArrowLeft)player.vx=-sp;if(keys.d||keys.ArrowRight)player.vx=sp;if(keys.w||keys.ArrowUp)player.vy=-sp;if(keys.s||keys.ArrowDown)player.vy=sp;if(!(keys.a||keys.d||keys.ArrowLeft||keys.ArrowRight))player.vx*=.75;if(!(keys.w||keys.s||keys.ArrowUp||keys.ArrowDown))player.vy*=.75;
+// top-down smooth world movement
+let nx=player.x+player.vx;if(!solid(Math.floor(nx/32),Math.floor(player.y/32))&&!solid(Math.floor(nx/32),Math.floor((player.y+27)/32)))player.x=nx;let ny=player.y+player.vy;if(!solid(Math.floor(player.x/32),Math.floor(ny/32))&&!solid(Math.floor((player.x+25)/32),Math.floor(ny/32)))player.y=ny;
+player.x=Math.max(0,Math.min(COLS*32-26,player.x));player.y=Math.max(0,Math.min(ROWS*32-28,player.y));if(Math.abs(player.vx)>0.2)player.dir=player.vx>0?1:-1;
+player.mp=Math.min(100,player.mp+.035);for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.life--;if(p.life<=0)particles.splice(i,1)}for(let i=floaters.length-1;i>=0;i--){floaters[i].y-=.25;floaters[i].life--;if(floaters[i].life<=0)floaters.splice(i,1)}
+document.getElementById('mp').style.width=player.mp+'%';}
+function drawSky(){let n=night;ctx.fillStyle=n>.55?'#283566':'#70bdd7';ctx.fillRect(0,0,W,H);ctx.fillStyle=n>.55?'#4a4d7d':'#94d3df';for(let i=0;i<7;i++){let x=((i*173-time*.08)%1100)-70,y=65+(i%3)*31;ctx.fillRect(x,y,70,8);ctx.fillRect(x+12,y-8,42,8)}ctx.fillStyle=n>.55?'#dce4c7':'#ffe78c';ctx.fillRect(n>.55?820:120,55,14,14);if(n>.55){ctx.fillStyle='#283566';ctx.fillRect(825,50,14,14)}}
+function draw(){sx=Math.max(0,Math.min(COLS*32-W,player.x-W/2));sy=Math.max(0,Math.min(ROWS*32-H,player.y-H/2));drawSky();ctx.save();ctx.translate(-Math.round(sx),-Math.round(sy));
+for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){let b=world[y][x];if(!b)continue;let px=x*T,py=y*T;if(px<T+sx||px>sx+W+32||py<T+sy||py>sy+H+32)continue;drawBlock(b,px,py,x,y)}
+for(let p of particles){ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)}
+for(let f of floaters){ctx.globalAlpha=Math.min(1,f.life/30);ctx.fillStyle='#fff';ctx.font='16px monospace';ctx.fillText(f.text,f.x,f.y);ctx.globalAlpha=1}
+drawPlayer();ctx.restore();if(night>.72){ctx.fillStyle=`rgba(12,14,50,${(night-.72)*.35})`;ctx.fillRect(0,0,W,H)}}
+function drawBlock(b,x,y,xi,yi){let v=((xi*17+yi*31)%3);if(b===B.GRASS){ctx.fillStyle='#5dbb62';ctx.fillRect(x,y,T,T);ctx.fillStyle='#79ca67';ctx.fillRect(x,y,x,5);ctx.fillRect(x+4,y+8,5,3);ctx.fillRect(x+21,y+4,4,4);ctx.fillStyle='#3d7948';ctx.fillRect(x,y+24,T,8)}else if(b===B.DIRT){ctx.fillStyle='#8a6248';ctx.fillRect(x,y,T,T);ctx.fillStyle='#704735';ctx.fillRect(x+5,y+7,5,5);ctx.fillRect(x+19,y+19,4,4)}else if(b===B.STONE){ctx.fillStyle=v?'#7e8999':'#929dab';ctx.fillRect(x,y,T,T);ctx.fillStyle='#626b7d';ctx.fillRect(x+3,y+5,8,4);ctx.fillRect(x+18,y+20,7,5)}else if(b===B.WOOD){ctx.fillStyle='#9b713d';ctx.fillRect(x,y,T,T);ctx.fillStyle='#6d4a2d';ctx.fillRect(x+6,y,4,T);ctx.fillRect(x+22,y,4,T);ctx.fillStyle='#b78950';ctx.fillRect(x+12,y+4,3,24)}else if(b===B.LEAF){ctx.fillStyle='#45a65b';ctx.fillRect(x,y,T,T);ctx.fillStyle='#6bc46b';ctx.fillRect(x+4,y+4,8,7);ctx.fillRect(x+19,y+15,7,6)}else if(b===B.CRYSTAL){ctx.fillStyle='#6f70c9';ctx.fillRect(x+7,y+4,18,24);ctx.fillStyle='#b7a8ff';ctx.fillRect(x+12,y+7,7,12);ctx.fillStyle='#54d0c8';ctx.fillRect(x+17,y+15,5,10)}else if(b===B.BRICK){ctx.fillStyle='#b75d67';ctx.fillRect(x,y,T,T);ctx.fillStyle='#7d4654';ctx.fillRect(x,y+14,T,3);ctx.fillRect(x+14,y,3,14);ctx.fillRect(x+24,y+14,3,18)}else if(b===B.GLASS){ctx.fillStyle='rgba(105,205,220,.75)';ctx.fillRect(x+2,y+2,28,28);ctx.strokeStyle='#d7fbff';ctx.strokeRect(x+3,y+3,25,25)}else if(b===B.ALTAR){ctx.fillStyle='#514a7a';ctx.fillRect(x+3,y+8,26,24);ctx.fillStyle='#8172a9';ctx.fillRect(x,y+4,32,10);ctx.fillStyle='#7de1dc';ctx.fillRect(x+11,y+7,10,10);ctx.fillStyle='#d8ffef';ctx.fillRect(x+14,y+10,4,4)}}
+function drawPlayer(){let x=Math.round(player.x),y=Math.round(player.y);ctx.save();ctx.translate(x+13,y+14);ctx.scale(player.dir,1);ctx.translate(-13,-14);if(Math.abs(player.vx)+Math.abs(player.vy)>1&&frame%20<10)ctx.translate(0,-2);ctx.fillStyle='#352f63';ctx.fillRect(3,19,7,9);ctx.fillRect(16,19,7,9);ctx.fillStyle='#28245c';ctx.fillRect(2,26,9,4);ctx.fillRect(15,26,9,4);ctx.fillStyle='#ede5c7';ctx.fillRect(5,12,16,10);ctx.fillStyle='#4c477f';ctx.fillRect(3,16,19,11);ctx.fillStyle='#d5a274';ctx.fillRect(6,6,12,9);ctx.fillStyle='#5c4a73';ctx.fillRect(4,2,16,7);ctx.fillRect(2,7,5,4);ctx.fillStyle='#ffd86a';ctx.fillRect(17,9,3,3);ctx.fillStyle='#86dddb';ctx.fillRect(20,18,4,14);ctx.restore()}
+function mousePos(e){let r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W+sx,y:(e.clientY-r.top)/r.height*H+sy}}
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('mousedown',e=>{let p=mousePos(e);let x=Math.floor(p.x/T),y=Math.floor(p.y/T);if(e.button===2)mine(x,y);else place(x,y)});
+function mine(x,y){if(x<0||y<0||x>=COLS||y>=ROWS)return;let b=world[y][x];if(b===B.AIR||b===B.LEAF&&false)return;if(b===B.LEAF)return;world[y][x]=B.AIR;inventory[b]=(inventory[b]||0)+1;if(b===B.WOOD){quests.wood++;updateQuest()}if(b===B.STONE){quests.stone++;updateQuest()}burst(x*T+16,y*T+16,b);}
+function place(x,y){let b=blocks[selected];if(!b||!inventory[b]){notify('Sin bloques');return}if(world[y]?.[x]!==B.AIR)return;let px=x*T,py=y*T;if(Math.abs(px-player.x)<35&&Math.abs(py-player.y)<35)return;world[y][x]=b;inventory[b]--;updateHotbar();burst(px+16,py+16,b);if(b===B.ALTAR){quests.altar=1;notify('¡Altar construido!');updateQuest()}}
+function burst(x,y,b){let c=b===B.CRYSTAL?'#b6a2ff':b===B.WOOD?'#bd9860':b===B.STONE?'#bcc3ca':'#ffe8a3';for(let i=0;i<8;i++)particles.push({x,y,vx:(Math.random()-0.5)*5,vy:(Math.random()-0.5)*5,life:20+Math.random()*20,c,s:3+Math.random()*4})}
+function updateQuest(){document.getElementById('q1').innerHTML=`<span>Recolecta madera</span><span class="${quests.wood>=8?'done':''}">${Math.min(quests.wood,8)}/8</span>`;document.getElementById('q2').innerHTML=`<span>Forma 4 piedras</span><span class="${quests.stone>=4?'done':''}">${Math.min(quests.stone,4)}/4</span>`;document.getElementById('q3').innerHTML=`<span>Construye un altar</span><span class="${quests.altar?'done':''}">${quests.altar}/1</span>`;if(quests.wood>=8&&quests.stone>=4&&quests.altar)notify('¡Región encantada!')}
+function notify(t){let z=document.getElementById('toast');z.textContent=t;z.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>z.classList.remove('show'),1800)}
+function cast(){if(player.mp<15){notify('Mana insuficiente');return}player.mp-=15;let mx=player.x+player.dir*48,my=player.y+10;for(let i=0;i<28;i++){let a=i/27*Math.PI*2;particles.push({x:mx,y:my,vx:Math.cos(a)*(2+Math.random()*3),vy:Math.sin(a)*(2+Math.random()*3),life:30+Math.random()*20,c:i%2?'#80e6ff':'#be98ff',s:3})}floaters.push({x:mx,y:my-20,text:'FUEGO AZUL',life:55});let tx=Math.floor(mx/T),ty=Math.floor(my/T);if(world[ty]?.[tx]===B.LEAF){world[ty][tx]=B.AIR}}
+window.addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLower():e.key]=true;if(e.key===' '){e.preventDefault();cast()}if(e.key==='q'||e.key==='Q'){selected=(selected+blocks.length-1)%blocks.length;updateHotbar()}if(e.key==='e'||e.key==='E'){selected=(selected+1)%blocks.length;updateHotbar()}if(/^\d$/.test(e.key)){let n=+e.key-1;if(n<blocks.length){selected=n;updateHotbar()}}});window.addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLower():e.key]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',()=>keys[k]=true);b.addEventListener('pointerup',()=>keys[k]=false);b.addEventListener('pointerleave',()=>keys[k]=false)});document.getElementById('magic').onclick=cast;document.getElementById('mine').onclick=()=>{let x=Math.floor((player.x+player.dir*44)/T),y=Math.floor((player.y+16)/T);mine(x,y)};
+function loop(t){if(!last)last=t;update();draw();requestAnimationFrame(loop)}notify('¡Explora y construye!');requestAnimationFrame(loop);
+</script></body></html>
